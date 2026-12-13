@@ -30,10 +30,16 @@ jobs:
           mem: "8192"
           cpu: "4"
           sync: rsync
-          copyback: false
-          cache-after-prepare: true
+          sync-time: true
+          copyback: true
           prepare: |
-            set -eux
+            true
+          run: |
+            set -e
+            workspace=${GITHUB_WORKSPACE:-$(pwd)}
+            exec > "$workspace/ci-log.txt" 2>&1
+            trap 'status=$?; echo "STATUS=$status"; exit 0' EXIT
+            set -x
             pkg update -f
             pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.42 python3 \
               bash git autoconf automake libtool bison flex
@@ -42,13 +48,29 @@ jobs:
               ln -sf "$perl_bin" /usr/local/bin/perl
             fi
             rm -rf /usr/ports
-            ln -s "$GITHUB_WORKSPACE" /usr/ports
+            ln -s "$workspace" /usr/ports
+            export WRKDIRPREFIX=/tmp
+            export DISTDIR=/tmp/distfiles
+            export PACKAGES=/tmp/packages
+            mkdir -p "$DISTDIR" "$PACKAGES"
             cd /usr/ports/editors/zed
             missing="$(make missing-packages)"
             if [ -n "$missing" ]; then
               echo "$missing" | xargs pkg install -y
             fi
-          run: |
-            set -eux
-            cd /usr/ports/editors/zed
             make BATCH=yes build
+
+      - name: Publish build log
+        if: always()
+        run: |
+          if [ -f ci-log.txt ]; then
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -200 ci-log.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            status=$(sed -n 's/^STATUS=//p' ci-log.txt | tail -1)
+            echo "STATUS=$status" >> "$GITHUB_STEP_SUMMARY"
+            test "$status" = "0"
+          else
+            echo "ci-log.txt not found" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
