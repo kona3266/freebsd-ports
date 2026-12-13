@@ -1,0 +1,50 @@
+name: Build editors/zed on FreeBSD
+
+on:
+  push:
+    branches:
+      - zed-inotify-freebsd-14.5
+  pull_request:
+    paths:
+      - 'editors/zed/**'
+      - '.github/workflows/zed-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: FreeBSD 14.5 amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build editors/zed in FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.5"
+          arch: x86_64
+          mem: "8192"
+          cpu: "4"
+          sync: rsync
+          copyback: false
+          cache-after-prepare: true
+          prepare: |
+            set -eux
+            pkg update -f
+            pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5 python3 \
+              bash git autoconf automake libtool bison flex
+            rm -rf /usr/ports
+            ln -s "$GITHUB_WORKSPACE" /usr/ports
+            cd /usr/ports/editors/zed
+            missing="$(make missing-packages)"
+            if [ -n "$missing" ]; then
+              echo "$missing" | xargs pkg install -y
+            fi
+          run: |
+            set -eux
+            cd /usr/ports/editors/zed
+            make BATCH=yes build
