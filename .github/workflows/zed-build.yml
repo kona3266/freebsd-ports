@@ -81,11 +81,13 @@ jobs:
             fi
             rustc --version || true
             cargo --version || true
-            free -m || true
 
-            # -j2: the Zed workspace needs ~4 GB per rustc for the big crates
-            # (codegen-units=1). Higher parallelism OOM-kills them (SIGKILL).
-            make -j2 BATCH=yes build
+            # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
+            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS. Without the explicit
+            # assignment cargo still runs 4 rustc processes and the big Zed
+            # crates (codegen-units=1) get OOM-killed with SIGKILL.
+            sysctl hw.physmem
+            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 build
 
       - name: Publish build log
         if: always()
