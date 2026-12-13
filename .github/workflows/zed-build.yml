@@ -41,12 +41,13 @@ jobs:
             trap 'status=$?; echo "STATUS=$status"; exit 0' EXIT
             set -x
             pkg update -f
-            pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.42 python3 \
+            pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.40 python3 \
               bash git autoconf automake libtool bison flex
             perl_bin=$(ls /usr/local/bin/perl5.* 2>/dev/null | head -1)
             if [ -n "$perl_bin" ]; then
               ln -sf "$perl_bin" /usr/local/bin/perl
             fi
+            echo 'DEFAULT_VERSIONS+=perl5=5.40' >> /etc/make.conf
             rm -rf /usr/ports
             ln -s "$workspace" /usr/ports
             export WRKDIRPREFIX=/tmp
