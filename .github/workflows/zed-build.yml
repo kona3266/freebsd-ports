@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -65,13 +65,20 @@ jobs:
         if: always()
         run: |
           if [ -f ci-log.txt ]; then
-            echo '```text' >> "$GITHUB_STEP_SUMMARY"
-            tail -200 ci-log.txt >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -1000 ci-log.txt > ci-build.log
             status=$(sed -n 's/^STATUS=//p' ci-log.txt | tail -1)
-            echo "STATUS=$status" >> "$GITHUB_STEP_SUMMARY"
-            test "$status" = "0"
           else
-            echo "ci-log.txt not found" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            echo "ci-log.txt not found" > ci-build.log
+            status=missing
           fi
+          echo "STATUS=$status" >> ci-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-logs
+          git add ci-build.log
+          git commit -m "ci: record zed build log" || true
+          git push origin ci-logs --force
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -200 ci-build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          test "$status" = "0"
