@@ -10,6 +10,10 @@ on:
       - '.github/workflows/zed-build.yml'
   workflow_dispatch:
 
+concurrency:
+  group: zed-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -55,11 +59,11 @@ jobs:
             export PACKAGES=/tmp/packages
             mkdir -p "$DISTDIR" "$PACKAGES"
             cd /usr/ports/editors/zed
-            missing="$(make missing-packages | sed 's/-[0-9][^-]*$//' | sort -u)"
-            if [ -n "$missing" ]; then
-              echo "$missing" | xargs pkg install -y
+            build_deps="$(make build-depends-list)"
+            if [ -n "$build_deps" ]; then
+              echo "$build_deps" | xargs pkg install -y
             fi
-            make BATCH=yes build
+            make -j4 BATCH=yes build
 
       - name: Publish build log
         if: always()
