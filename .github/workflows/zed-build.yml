@@ -59,17 +59,36 @@ jobs:
             export PACKAGES=/tmp/packages
             mkdir -p "$DISTDIR" "$PACKAGES"
             cd /usr/ports/editors/zed
-            build_deps="$(make build-depends-list)"
-            if [ -n "$build_deps" ]; then
-              echo "$build_deps" | xargs pkg install -y
+
+            # build-depends-list prints port directories, not package names.
+            # Translate each one to its (version-stripped) PKGNAME so that pkg
+            # can install the dependencies instead of building them from source.
+            : > /tmp/deps.txt
+            for d in $(make build-depends-list); do
+              case "$d" in
+                /*) dir="$d" ;;
+                *) dir="/usr/ports/$d" ;;
+              esac
+              pn=$(make -s -C "$dir" -VPKGNAME 2>/dev/null || true)
+              [ -n "$pn" ] || continue
+              echo "$pn" | sed -E 's/-[0-9][^-]*$//' >> /tmp/deps.txt
+            done
+            sort -u /tmp/deps.txt -o /tmp/deps.txt
+            echo "=== packages to install as build dependencies ==="
+            cat /tmp/deps.txt
+            if [ -s /tmp/deps.txt ]; then
+              xargs pkg install -y < /tmp/deps.txt || true
             fi
+            rustc --version || true
+            cargo --version || true
+
             make -j4 BATCH=yes build
 
       - name: Publish build log
         if: always()
         run: |
           if [ -f ci-log.txt ]; then
-            tail -1000 ci-log.txt > ci-build.log
+            tail -2000 ci-log.txt > ci-build.log
             status=$(sed -n 's/^STATUS=//p' ci-log.txt | tail -1)
           else
             echo "ci-log.txt not found" > ci-build.log
