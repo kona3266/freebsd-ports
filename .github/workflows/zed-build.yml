@@ -35,8 +35,12 @@ jobs:
           prepare: |
             set -eux
             pkg update -f
-            pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5 python3 \
+            pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.42 python3 \
               bash git autoconf automake libtool bison flex
+            perl_bin=$(ls /usr/local/bin/perl5.* 2>/dev/null | head -1)
+            if [ -n "$perl_bin" ]; then
+              ln -sf "$perl_bin" /usr/local/bin/perl
+            fi
             rm -rf /usr/ports
             ln -s "$GITHUB_WORKSPACE" /usr/ports
             cd /usr/ports/editors/zed
