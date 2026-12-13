@@ -55,7 +55,7 @@ jobs:
             export PACKAGES=/tmp/packages
             mkdir -p "$DISTDIR" "$PACKAGES"
             cd /usr/ports/editors/zed
-            missing="$(make missing-packages)"
+            missing="$(make missing-packages | sed 's/-[0-9][^-]*$//' | sort -u)"
             if [ -n "$missing" ]; then
               echo "$missing" | xargs pkg install -y
             fi
