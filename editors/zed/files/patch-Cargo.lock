@@ -1,6 +1,30 @@
 --- Cargo.lock.orig	2026-11-25 15:48:16 UTC
 +++ Cargo.lock
-@@ -8950,21 +8950,21 @@ name = "ipc-channel"
+@@ -8807,9 +8807,9 @@
+ 
+ [[package]]
+ name = "inotify"
+-version = "0.11.0"
++version = "0.11.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f37dccff2791ab604f9babef0ba14fbe0be30bd368dc541e2b08d07c8aa908f3"
++checksum = "153be1941a183ec9ccd095ddbe17a8b8d435ef6c76e9e02451b933c3999af2c8"
+ dependencies = [
+  "bitflags 2.13.1",
+  "inotify-sys",
+@@ -8818,9 +8818,9 @@
+ 
+ [[package]]
+ name = "inotify-sys"
+-version = "0.1.5"
++version = "0.1.8"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e05c02b5e89bff3b946cedeca278abc628fe811e604f027c45a8aa3cf793d0eb"
++checksum = "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
+ dependencies = [
+  "libc",
+ ]
+@@ -8950,21 +8950,21 @@
  
  [[package]]
  name = "ipc-channel"
@@ -30,7 +54,7 @@
  ]
  
  [[package]]
-@@ -15136,7 +15136,6 @@ dependencies = [
+@@ -15136,7 +15136,6 @@
   "client",
   "clock",
   "collections",
@@ -38,24 +62,24 @@
   "dap_adapters",
   "debug_adapter_extension",
   "editor",
-@@ -20906,16 +20905,6 @@ name = "windows"
- 
- [[package]]
- name = "windows"
--version = "0.58.0"
--source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "dd04d41d93c4992d421894c18c8b43496aa748dd4c081bac0dc93eb0489272b6"
--dependencies = [
-- "windows-core 0.58.0",
+@@ -20901,16 +20900,6 @@
+ checksum = "12342cb4d8e3b046f3d80effd474a7a02447231330ef77d71daa6fbc40681143"
+ dependencies = [
+  "windows-core 0.57.0",
 - "windows-targets 0.52.6",
 -]
 -
 -[[package]]
 -name = "windows"
- version = "0.61.3"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "9babd3a767a4c1aef6900409f85f5d53ce2544ccdfaa86dad48c91782c6d6893"
-@@ -21008,19 +20997,6 @@ name = "windows-core"
+-version = "0.58.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dd04d41d93c4992d421894c18c8b43496aa748dd4c081bac0dc93eb0489272b6"
+-dependencies = [
+- "windows-core 0.58.0",
+  "windows-targets 0.52.6",
+ ]
+ 
+@@ -21008,19 +20997,6 @@
  
  [[package]]
  name = "windows-core"
@@ -75,7 +99,7 @@
  version = "0.61.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "c0fdd3ddb90610c7638aa2b3a3ab2904fb9e5cdbecc643ddb3647212781c4ae3"
-@@ -21091,17 +21067,6 @@ name = "windows-implement"
+@@ -21091,17 +21067,6 @@
  
  [[package]]
  name = "windows-implement"
@@ -93,13 +117,10 @@
  version = "0.60.2"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf"
-@@ -21135,17 +21100,6 @@ name = "windows-interface"
- 
- [[package]]
- name = "windows-interface"
--version = "0.58.0"
--source = "registry+https://github.com/rust-lang/crates.io-index"
--checksum = "053c4c462dc91d3b1504c6fe5a726dd15e216ba718e84a0e46a88fbe5ded3515"
+@@ -21127,17 +21092,6 @@
+ version = "0.57.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "29bee4b38ea3cde66011baa44dba677c432a78593e202392d1e9070cf2a7fca7"
 -dependencies = [
 - "proc-macro2",
 - "quote",
@@ -108,10 +129,13 @@
 -
 -[[package]]
 -name = "windows-interface"
- version = "0.59.3"
- source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358"
-@@ -21220,15 +21174,6 @@ name = "windows-result"
+-version = "0.58.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "053c4c462dc91d3b1504c6fe5a726dd15e216ba718e84a0e46a88fbe5ded3515"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -21220,15 +21174,6 @@
  
  [[package]]
  name = "windows-result"
@@ -127,20 +151,20 @@
  version = "0.3.4"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "56f42bd332cc6c8eac5af113fc0c1fd6a8fd2aa08a0119358686e5160d0586c6"
-@@ -21243,16 +21188,6 @@ dependencies = [
- checksum = "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
- dependencies = [
-  "windows-link 0.2.1",
--]
--
--[[package]]
--name = "windows-strings"
+@@ -21247,16 +21192,6 @@
+ 
+ [[package]]
+ name = "windows-strings"
 -version = "0.1.0"
 -source = "registry+https://github.com/rust-lang/crates.io-index"
 -checksum = "4cd9b125c486025df0eabcb585e62173c6c9eddcec5d117d3b6e8c30e2ee4d10"
 -dependencies = [
 - "windows-result 0.2.0",
 - "windows-targets 0.52.6",
- ]
- 
- [[package]]
+-]
+-
+-[[package]]
+-name = "windows-strings"
+ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "87fa48cc5d406560701792be122a10132491cff9d0aeb23583cc2dcafc847319"

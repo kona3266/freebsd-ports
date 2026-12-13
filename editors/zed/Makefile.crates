@@ -514,8 +514,8 @@ CARGO_CRATES=	accesskit-0.24.1 \
 		indexmap-2.14.2 \
 		indoc-2.0.6 \
 		inherent-1.0.13 \
-		inotify-0.11.0 \
-		inotify-sys-0.1.5 \
+		inotify-0.11.4 \
+		inotify-sys-0.1.8 \
 		inout-0.1.4 \
 		instant-0.1.13 \
 		interpolate_name-0.2.4 \

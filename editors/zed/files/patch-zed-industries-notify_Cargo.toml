@@ -1,0 +1,20 @@
+--- ../notify-d842f16b2716bd60f09caf3ae3a894237ab38f54/notify/Cargo.toml.orig	2026-12-05 08:39:48 UTC
++++ ../notify-d842f16b2716bd60f09caf3ae3a894237ab38f54/notify/Cargo.toml
+@@ -70,10 +70,16 @@
+   "Win32_System_IO",
+ ] }
+ 
+-[target.'cfg(any(target_os="freebsd", target_os="openbsd", target_os = "netbsd", target_os = "dragonfly", target_os = "ios"))'.dependencies]
++# FreeBSD 14.5+ has native inotify; keep kqueue for older releases.
++[target.'cfg(target_os="freebsd")'.dependencies]
++inotify = { workspace = true, default-features = false }
+ kqueue.workspace = true
+ mio.workspace = true
+ 
++[target.'cfg(any(target_os="openbsd", target_os = "netbsd", target_os = "dragonfly", target_os = "ios"))'.dependencies]
++kqueue.workspace = true
++mio.workspace = true
++
+ [dev-dependencies]
+ serde_json.workspace = true
+ tempfile.workspace = true

@@ -1,6 +1,7 @@
 PORTNAME=	zed
 DISTVERSIONPREFIX=	v
 DISTVERSION=	1.30.2
+PORTREVISION=	1
 CATEGORIES=	editors
 PKGNAMESUFFIX=	-editor
 
@@ -62,6 +63,13 @@ PLIST_FILES=	bin/zedit \
 PORTDOCS=	CONTRIBUTING.md README.md
 
 OPTIONS_DEFINE=	DOCS
+
+.include <bsd.port.options.mk>
+
+# FreeBSD 14.5+ ships native inotify(2); use it instead of kqueue for file watching.
+.if ${OSVERSION} >= 1405000
+RUSTFLAGS+=	--cfg notify_freebsd_inotify --check-cfg=cfg(notify_freebsd_inotify)
+.endif
 
 post-patch:
 # https://github.com/RazrFalcon/fontdb/issues/61
