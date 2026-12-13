@@ -31,7 +31,7 @@ jobs:
         with:
           release: "14.5"
           arch: x86_64
-          mem: "8192"
+          mem: "12288"
           cpu: "4"
           sync: rsync
           sync-time: true
@@ -81,14 +81,17 @@ jobs:
             fi
             rustc --version || true
             cargo --version || true
+            free -m || true
 
-            make -j4 BATCH=yes build
+            # -j2: the Zed workspace needs ~4 GB per rustc for the big crates
+            # (codegen-units=1). Higher parallelism OOM-kills them (SIGKILL).
+            make -j2 BATCH=yes build
 
       - name: Publish build log
         if: always()
         run: |
           if [ -f ci-log.txt ]; then
-            tail -2000 ci-log.txt > ci-build.log
+            tail -4000 ci-log.txt > ci-build.log
             status=$(sed -n 's/^STATUS=//p' ci-log.txt | tail -1)
           else
             echo "ci-log.txt not found" > ci-build.log
