@@ -42,7 +42,7 @@ jobs:
             set -e
             workspace=${GITHUB_WORKSPACE:-$(pwd)}
             exec > "$workspace/ci-log.txt" 2>&1
-            trap 'status=$?; echo "STATUS=$status"; exit 0' EXIT
+            trap 'status=$?; echo "STATUS=$status"; dmesg | tail -40 > "$workspace/ci-dmesg.txt" 2>/dev/null || true; exit 0' EXIT
             set -x
             pkg update -f
             pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.40 python3 \
@@ -58,6 +58,21 @@ jobs:
             export DISTDIR=/tmp/distfiles
             export PACKAGES=/tmp/packages
             mkdir -p "$DISTDIR" "$PACKAGES"
+
+            # Snapshot the memory situation; cargo builds need a lot of it and
+            # the kernel kills rustc with SIGKILL when it runs out.
+            sysctl hw.physmem hw.ncpu > "$workspace/ci-mem.txt"
+            df -h / /tmp >> "$workspace/ci-mem.txt" 2>&1 || true
+            free_mb=$(df -m / | awk 'NR==2 {print $4}')
+            if [ "$free_mb" -gt 16000 ]; then
+              dd if=/dev/zero of=/swap0 bs=1m count=6144 status=none
+              mdconfig -a -t vnode -f /swap0 -u 0
+              swapon /dev/md0 || true
+            fi
+            swapinfo -h >> "$workspace/ci-mem.txt" 2>&1 || true
+            free -m >> "$workspace/ci-mem.txt" 2>&1 || true
+            cat "$workspace/ci-mem.txt"
+
             cd /usr/ports/editors/zed
 
             # build-depends-list prints port directories, not package names.
@@ -83,11 +98,10 @@ jobs:
             cargo --version || true
 
             # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
-            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS. Without the explicit
-            # assignment cargo still runs 4 rustc processes and the big Zed
-            # crates (codegen-units=1) get OOM-killed with SIGKILL.
-            sysctl hw.physmem
-            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 build
+            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS. The big Zed crates use
+            # codegen-units=1 and a single one can peak over 6 GB, so build
+            # strictly one crate at a time.
+            make -j1 BATCH=yes MAKE_JOBS_NUMBER=1 build
 
       - name: Publish build log
         if: always()
@@ -99,6 +113,12 @@ jobs:
             echo "ci-log.txt not found" > ci-build.log
             status=missing
           fi
+          for f in ci-mem.txt ci-dmesg.txt; do
+            if [ -f "$f" ]; then
+              printf '\n=== %s ===\n' "$f" >> ci-build.log
+              cat "$f" >> ci-build.log
+            fi
+          done
           echo "STATUS=$status" >> ci-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
