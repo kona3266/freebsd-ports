@@ -63,14 +63,13 @@ jobs:
             # the kernel kills rustc with SIGKILL when it runs out.
             sysctl hw.physmem hw.ncpu > "$workspace/ci-mem.txt"
             df -h / /tmp >> "$workspace/ci-mem.txt" 2>&1 || true
-            free_mb=$(df -m / | awk 'NR==2 {print $4}')
-            if [ "$free_mb" -gt 16000 ]; then
-              dd if=/dev/zero of=/swap0 bs=1m count=6144 status=none
-              mdconfig -a -t vnode -f /swap0 -u 0
+            free_mb=$(df -Pm / | awk 'NR==2 {print $4}')
+            if [ -n "$free_mb" ] && [ "$free_mb" -gt 16000 ]; then
+              dd if=/dev/zero of=/swap0 bs=1m count=6144 status=none || true
+              mdconfig -a -t vnode -f /swap0 -u 0 || true
               swapon /dev/md0 || true
             fi
             swapinfo -h >> "$workspace/ci-mem.txt" 2>&1 || true
-            free -m >> "$workspace/ci-mem.txt" 2>&1 || true
             cat "$workspace/ci-mem.txt"
 
             cd /usr/ports/editors/zed
@@ -97,11 +96,19 @@ jobs:
             rustc --version || true
             cargo --version || true
 
+            # Zed's [profile.release] uses lto = "thin", codegen-units = 1 and
+            # debug = "limited"; linking the final zed binary under those
+            # settings exhausts the 12 GB VM plus 7 GB swap and rustc gets
+            # SIGKILLed. Override the profile for CI only: the point here is to
+            # prove the port and the notify patch compile, not to ship the
+            # exact release artefact.
+            export CARGO_PROFILE_RELEASE_LTO=false
+            export CARGO_PROFILE_RELEASE_DEBUG=0
+            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+
             # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
-            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS. The big Zed crates use
-            # codegen-units=1 and a single one can peak over 6 GB, so build
-            # strictly one crate at a time.
-            make -j1 BATCH=yes MAKE_JOBS_NUMBER=1 build
+            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS.
+            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 build
 
       - name: Publish build log
         if: always()
