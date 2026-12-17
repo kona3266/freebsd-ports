@@ -42,7 +42,7 @@ jobs:
             set -e
             workspace=${GITHUB_WORKSPACE:-$(pwd)}
             exec > "$workspace/ci-log.txt" 2>&1
-            trap 'status=$?; echo "STATUS=$status"; dmesg | tail -40 > "$workspace/ci-dmesg.txt" 2>/dev/null || true; exit 0' EXIT
+            trap 'status=$?; [ -n "${memlog_pid:-}" ] && kill "$memlog_pid" 2>/dev/null; echo "STATUS=$status"; dmesg | tail -40 > "$workspace/ci-dmesg.txt" 2>/dev/null || true; exit 0' EXIT
             set -x
             pkg update -f
             pkg install -y ca_root_nss pkgconf cmake gmake nasm perl5.40 python3 \
@@ -55,12 +55,12 @@ jobs:
             # Mk/Features/lto.mk forces fat LTO + codegen-units=1 on every cargo
             # port, and cargo.mk runs cargo under env -i, so exported
             # CARGO_PROFILE_* variables never reach it. Linking zed and
-            # remote_server with fat LTO in parallel exhausts the VM memory, so
-            # override through make.conf instead: the point here is to prove
-            # the port and the notify patch compile, not to ship the exact
-            # release artefact.
+            # remote_server with fat LTO in parallel exhausts the VM memory.
+            # Turn the ports LTO off and ask for thin LTO (what upstream Zed
+            # ships) through make.conf instead; ci-memlog.txt records how much
+            # headroom that leaves.
             echo 'WITHOUT_LTO=yes' >> /etc/make.conf
-            echo 'CARGO_ENV+=CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' >> /etc/make.conf
+            echo 'CARGO_ENV+=CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' >> /etc/make.conf
             rm -rf /usr/ports
             ln -s "$workspace" /usr/ports
             export WRKDIRPREFIX=/tmp
@@ -105,9 +105,41 @@ jobs:
             rustc --version || true
             cargo --version || true
 
+            # Sample memory every 30 s so a run shows its peak, not just whether
+            # it was killed: free/inactive RAM, swap in use and the three
+            # largest processes by resident size.
+            (
+              set +e +x
+              pagesize=$(sysctl -n hw.pagesize)
+              while :; do
+                free=$(( $(sysctl -n vm.stats.vm.v_free_count) * pagesize / 1048576 ))
+                inact=$(( $(sysctl -n vm.stats.vm.v_inactive_count) * pagesize / 1048576 ))
+                swap=$(swapinfo -m | awk 'END {print $3}')
+                top=$(ps -axo rss=,comm= | sort -rn | head -3 | awk '{printf " %s:%dM", $2, $1 / 1024}')
+                echo "$(date +%H:%M:%S) free=${free}M inact=${inact}M swap_used=${swap}M${top}"
+                sleep 30
+              done
+            ) > "$workspace/ci-memlog.txt" 2>&1 &
+            memlog_pid=$!
+
             # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
             # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS.
-            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 build
+            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 package
+
+            # Packages land in $PACKAGES/All inside the VM; copy them into the
+            # workspace so copyback brings them out for upload-artifact.
+            mkdir -p "$workspace/ci-pkg"
+            find "$PACKAGES" -name '*.pkg' -exec cp {} "$workspace/ci-pkg/" \;
+            ls -l "$workspace/ci-pkg"
+
+      - name: Upload package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zed-editor-freebsd-14.5-amd64
+          path: ci-pkg/*.pkg
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Publish build log
         if: always()
@@ -119,7 +151,24 @@ jobs:
             echo "ci-log.txt not found" > ci-build.log
             status=missing
           fi
-          for f in ci-mem.txt ci-dmesg.txt; do
+          if [ -f ci-memlog.txt ]; then
+            awk '{
+              for (i = 2; i <= NF; i++) {
+                n = split($i, kv, "=")
+                if (n == 2) {
+                  v = kv[2] + 0
+                  if (kv[1] == "free" && (minfree == "" || v < minfree)) minfree = v
+                  if (kv[1] == "swap_used" && v > maxswap) maxswap = v
+                } else if (split($i, pr, ":") == 2) {
+                  v = pr[2] + 0
+                  if (v > maxrss) { maxrss = v; maxproc = pr[1] }
+                }
+              }
+            } END {
+              printf "PEAK: min_free=%sM max_swap_used=%dM largest_process=%s:%dM samples=%d\n", minfree, maxswap, maxproc, maxrss, NR
+            }' ci-memlog.txt > ci-mempeak.txt
+          fi
+          for f in ci-mem.txt ci-mempeak.txt ci-memlog.txt ci-dmesg.txt; do
             if [ -f "$f" ]; then
               printf '\n=== %s ===\n' "$f" >> ci-build.log
               cat "$f" >> ci-build.log
