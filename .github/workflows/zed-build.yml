@@ -83,11 +83,13 @@ jobs:
 
             cd /usr/ports/editors/zed
 
-            # build-depends-list prints port directories, not package names.
-            # Translate each one to its (version-stripped) PKGNAME so that pkg
-            # can install the dependencies instead of building them from source.
+            # build-depends-list/run-depends-list print port directories, not
+            # package names. Translate each one to its (version-stripped)
+            # PKGNAME so that pkg can install the dependencies instead of
+            # building them from source. The stage step of make package checks
+            # RUN_DEPENDS too, so those have to be installed as well.
             : > /tmp/deps.txt
-            for d in $(make build-depends-list); do
+            for d in $(make build-depends-list run-depends-list); do
               case "$d" in
                 /*) dir="$d" ;;
                 *) dir="/usr/ports/$d" ;;
@@ -115,16 +117,18 @@ jobs:
                 free=$(( $(sysctl -n vm.stats.vm.v_free_count) * pagesize / 1048576 ))
                 inact=$(( $(sysctl -n vm.stats.vm.v_inactive_count) * pagesize / 1048576 ))
                 swap=$(swapinfo -m | awk 'END {print $3}')
-                top=$(ps -axo rss=,comm= | sort -rn | head -3 | awk '{printf " %s:%dM", $2, $1 / 1024}')
+                top=$(ps -ax -o rss= -o comm= | sort -rn | head -3 | awk '{printf " %s:%dM", $2, $1 / 1024}')
                 echo "$(date +%H:%M:%S) free=${free}M inact=${inact}M swap_used=${swap}M${top}"
                 sleep 30
               done
             ) > "$workspace/ci-memlog.txt" 2>&1 &
             memlog_pid=$!
 
-            # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
-            # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS.
-            make -j2 BATCH=yes MAKE_JOBS_NUMBER=2 package
+            # NOTE: cargo.mk feeds MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS. Do not
+            # pass -jN to this make: the ports framework is not safe for
+            # parallel targets (a dependency built from source raced its own
+            # extract and fake-pkg steps).
+            make BATCH=yes MAKE_JOBS_NUMBER=2 package
 
             # Packages land in $PACKAGES/All inside the VM; copy them into the
             # workspace so copyback brings them out for upload-artifact.
