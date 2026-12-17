@@ -52,6 +52,15 @@ jobs:
               ln -sf "$perl_bin" /usr/local/bin/perl
             fi
             echo 'DEFAULT_VERSIONS+=perl5=5.40' >> /etc/make.conf
+            # Mk/Features/lto.mk forces fat LTO + codegen-units=1 on every cargo
+            # port, and cargo.mk runs cargo under env -i, so exported
+            # CARGO_PROFILE_* variables never reach it. Linking zed and
+            # remote_server with fat LTO in parallel exhausts the VM memory, so
+            # override through make.conf instead: the point here is to prove
+            # the port and the notify patch compile, not to ship the exact
+            # release artefact.
+            echo 'WITHOUT_LTO=yes' >> /etc/make.conf
+            echo 'CARGO_ENV+=CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' >> /etc/make.conf
             rm -rf /usr/ports
             ln -s "$workspace" /usr/ports
             export WRKDIRPREFIX=/tmp
@@ -95,16 +104,6 @@ jobs:
             fi
             rustc --version || true
             cargo --version || true
-
-            # Zed's [profile.release] uses lto = "thin", codegen-units = 1 and
-            # debug = "limited"; linking the final zed binary under those
-            # settings exhausts the 12 GB VM plus 7 GB swap and rustc gets
-            # SIGKILLed. Override the profile for CI only: the point here is to
-            # prove the port and the notify patch compile, not to ship the
-            # exact release artefact.
-            export CARGO_PROFILE_RELEASE_LTO=false
-            export CARGO_PROFILE_RELEASE_DEBUG=0
-            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 
             # NOTE: -jN alone does not set MAKE_JOBS_NUMBER, and cargo.mk feeds
             # MAKE_JOBS_NUMBER to CARGO_BUILD_JOBS.
